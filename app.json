@@ -1,0 +1,336 @@
+{
+  "id": "com.cyteq.duralink",
+  "version": "1.0.0",
+  "compatibility": ">=5.0.0",
+  "sdk": 3,
+  "platforms": ["local"],
+  "name": {
+    "en": "DuraLink Pool Lights",
+    "de": "DuraLink Poolbeleuchtung"
+  },
+  "description": {
+    "en": "Control Spectravision PLP-REM pool light controllers (DuraLink PLP-REM-350) through an RS-485 TCP gateway: on/off, dimming, RGB colors, 14 color programs, white programs, color temperature and auxiliary relays.",
+    "de": "Steuert Spectravision PLP-REM Poollicht-Controller (DuraLink PLP-REM-350) über ein RS-485-TCP-Gateway: Ein/Aus, Dimmen, RGB-Farben, 14 Farbprogramme, Weißprogramme, Farbtemperatur und Hilfsrelais."
+  },
+  "category": ["lights"],
+  "permissions": [],
+  "brandColor": "#1E88C7",
+  "author": {
+    "name": "Heimersheimer",
+    "email": "heimersheimer@googlemail.com"
+  },
+  "source": "https://github.com/mabikus/homey-duralink",
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "drivers": [
+    {
+      "id": "duralink",
+      "name": {
+        "en": "DuraLink PLP-REM-350",
+        "de": "DuraLink PLP-REM-350"
+      },
+      "class": "light",
+      "capabilities": [
+        "onoff",
+        "dim",
+        "light_hue",
+        "light_saturation"
+      ],
+      "pair": [
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": { "next": "add_devices" }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "settings": [
+        {
+          "id": "host",
+          "type": "text",
+          "label": { "en": "Gateway IP address", "de": "Gateway-IP-Adresse" },
+          "hint": {
+            "en": "IP address of the RS-485 to TCP gateway (e.g. Waveshare RS485 TO ETH, Elfin EW11).",
+            "de": "IP-Adresse des RS-485-zu-TCP-Gateways (z. B. Waveshare RS485 TO ETH, Elfin EW11)."
+          },
+          "value": "192.168.1.50"
+        },
+        {
+          "id": "port",
+          "type": "number",
+          "label": { "en": "TCP port", "de": "TCP-Port" },
+          "hint": {
+            "en": "TCP server port of the gateway. Serial side must be 9600 baud, 8 data bits, no parity, 1 stop bit.",
+            "de": "TCP-Server-Port des Gateways. Serielle Seite muss auf 9600 Baud, 8 Datenbits, keine Parität, 1 Stoppbit stehen."
+          },
+          "value": 8899,
+          "min": 1,
+          "max": 65535
+        },
+        {
+          "id": "line_ending",
+          "type": "dropdown",
+          "label": { "en": "Command terminator", "de": "Befehlsabschluss" },
+          "hint": {
+            "en": "Character(s) appended after each command. Try 'None' first, then CR, LF, CR+LF.",
+            "de": "Zeichen, die nach jedem Befehl gesendet werden. Zuerst 'Keiner' probieren, dann CR, LF, CR+LF."
+          },
+          "value": "none",
+          "values": [
+            { "id": "none", "label": { "en": "None", "de": "Keiner" } },
+            { "id": "cr", "label": { "en": "CR", "de": "CR" } },
+            { "id": "lf", "label": { "en": "LF", "de": "LF" } },
+            { "id": "crlf", "label": { "en": "CR+LF", "de": "CR+LF" } }
+          ]
+        },
+        {
+          "id": "timeout_ms",
+          "type": "number",
+          "label": { "en": "TCP timeout (ms)", "de": "TCP-Timeout (ms)" },
+          "value": 2500,
+          "min": 500,
+          "max": 10000
+        }
+      ],
+      "images": {
+        "small": "/drivers/duralink/assets/images/small.png",
+        "large": "/drivers/duralink/assets/images/large.png",
+        "xlarge": "/drivers/duralink/assets/images/xlarge.png"
+      }
+    }
+  ],
+  "flow": {
+    "actions": [
+      {
+        "id": "set_program",
+        "title": { "en": "Set color program", "de": "Farbprogramm einstellen" },
+        "titleFormatted": {
+          "en": "Set color program to [[program]]",
+          "de": "Farbprogramm auf [[program]] einstellen"
+        },
+        "hint": {
+          "en": "Jump to color program 1-14 (RS485 command PSxx).",
+          "de": "Springt zu Farbprogramm 1-14 (RS485-Befehl PSxx)."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" },
+          {
+            "name": "program",
+            "type": "number",
+            "min": 1,
+            "max": 14,
+            "step": 1,
+            "placeholder": { "en": "1-14", "de": "1-14" }
+          }
+        ]
+      },
+      {
+        "id": "program_up",
+        "title": { "en": "Next color program", "de": "Nächstes Farbprogramm" },
+        "titleFormatted": {
+          "en": "Jump to next color program",
+          "de": "Zum nächsten Farbprogramm wechseln"
+        },
+        "hint": {
+          "en": "Jump to the next program (RS485 command PsU).",
+          "de": "Wechselt zum nächsten Programm (RS485-Befehl PsU)."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" }
+        ]
+      },
+      {
+        "id": "program_down",
+        "title": { "en": "Previous color program", "de": "Vorheriges Farbprogramm" },
+        "titleFormatted": {
+          "en": "Return to previous color program",
+          "de": "Zum vorherigen Farbprogramm zurückkehren"
+        },
+        "hint": {
+          "en": "Return to the previous program (RS485 command PsD).",
+          "de": "Kehrt zum vorherigen Programm zurück (RS485-Befehl PsD)."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" }
+        ]
+      },
+      {
+        "id": "set_rgb",
+        "title": { "en": "Set exact RGB color", "de": "Exakte RGB-Farbe einstellen" },
+        "titleFormatted": {
+          "en": "Set RGB color to R [[red]] G [[green]] B [[blue]]",
+          "de": "RGB-Farbe auf R [[red]] G [[green]] B [[blue]] einstellen"
+        },
+        "hint": {
+          "en": "Set the RGB output values 0-255 (RS485 command PCrrrgggbbb).",
+          "de": "Setzt die RGB-Ausgangswerte 0-255 (RS485-Befehl PCrrrgggbbb)."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" },
+          { "name": "red", "type": "number", "min": 0, "max": 255, "step": 1, "placeholder": { "en": "Red 0-255", "de": "Rot 0-255" } },
+          { "name": "green", "type": "number", "min": 0, "max": 255, "step": 1, "placeholder": { "en": "Green 0-255", "de": "Grün 0-255" } },
+          { "name": "blue", "type": "number", "min": 0, "max": 255, "step": 1, "placeholder": { "en": "Blue 0-255", "de": "Blau 0-255" } }
+        ]
+      },
+      {
+        "id": "set_white",
+        "title": { "en": "Set white program", "de": "Weißprogramm einstellen" },
+        "titleFormatted": {
+          "en": "Set white program to [[white]]",
+          "de": "Weißprogramm auf [[white]] einstellen"
+        },
+        "hint": {
+          "en": "Jump to white program 1-3 (RS485 commands PW1-PW3 / programs 12-14).",
+          "de": "Springt zu Weißprogramm 1-3 (RS485-Befehle PW1-PW3 / Programme 12-14)."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" },
+          {
+            "name": "white",
+            "type": "dropdown",
+            "values": [
+              { "id": "1", "label": { "en": "White 1", "de": "Weiß 1" } },
+              { "id": "2", "label": { "en": "White 2", "de": "Weiß 2" } },
+              { "id": "3", "label": { "en": "White 3", "de": "Weiß 3" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "set_color_temp",
+        "title": { "en": "Set white color temperature", "de": "Weiß-Farbtemperatur einstellen" },
+        "titleFormatted": {
+          "en": "Set white color temperature to [[kelvin]] K",
+          "de": "Weiß-Farbtemperatur auf [[kelvin]] K einstellen"
+        },
+        "hint": {
+          "en": "Set the white color temperature in steps of 500 K (RS485 command PTxyz).",
+          "de": "Setzt die Weiß-Farbtemperatur in 500-K-Schritten (RS485-Befehl PTxyz)."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" },
+          {
+            "name": "kelvin",
+            "type": "number",
+            "min": 2000,
+            "max": 6500,
+            "step": 500,
+            "placeholder": { "en": "e.g. 3500", "de": "z. B. 3500" }
+          }
+        ]
+      },
+      {
+        "id": "auto_sync",
+        "title": { "en": "Run lamp auto-sync", "de": "Lampensynchronisierung starten" },
+        "titleFormatted": {
+          "en": "Run the lamp auto-sync procedure",
+          "de": "Automatische Lampensynchronisierung ausführen"
+        },
+        "hint": {
+          "en": "Lamps switch off for 30 seconds, then flash 3 times and reset to program 1 (blue). RS485 command PsS.",
+          "de": "Lampen schalten für 30 Sekunden aus, blinken dann 3-mal und stehen danach auf Programm 1 (blau). RS485-Befehl PsS."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" }
+        ]
+      },
+      {
+        "id": "relay_a",
+        "title": { "en": "Control relay A", "de": "Relais A steuern" },
+        "titleFormatted": {
+          "en": "Set relay A to [[state]]",
+          "de": "Relais A auf [[state]] schalten"
+        },
+        "hint": {
+          "en": "Auxiliary output A (RS485 command PRAx). Overrules the DIP switch setting.",
+          "de": "Hilfsausgang A (RS485-Befehl PRAx). Überschreibt die DIP-Schalter-Einstellung."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "values": [
+              { "id": "1", "label": { "en": "On", "de": "Ein" } },
+              { "id": "0", "label": { "en": "Off", "de": "Aus" } },
+              { "id": "P", "label": { "en": "Pulse", "de": "Impuls" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "relay_b",
+        "title": { "en": "Control relay B", "de": "Relais B steuern" },
+        "titleFormatted": {
+          "en": "Set relay B to [[state]]",
+          "de": "Relais B auf [[state]] schalten"
+        },
+        "hint": {
+          "en": "Auxiliary output B (RS485 command PRBx). Overrules the DIP switch setting.",
+          "de": "Hilfsausgang B (RS485-Befehl PRBx). Überschreibt die DIP-Schalter-Einstellung."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "values": [
+              { "id": "1", "label": { "en": "On", "de": "Ein" } },
+              { "id": "0", "label": { "en": "Off", "de": "Aus" } },
+              { "id": "P", "label": { "en": "Pulse", "de": "Impuls" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "relay_master",
+        "title": { "en": "Control lamp power relay", "de": "Lampen-Hauptrelais steuern" },
+        "titleFormatted": {
+          "en": "Set lamp power relay to [[state]]",
+          "de": "Lampen-Hauptrelais auf [[state]] schalten"
+        },
+        "hint": {
+          "en": "The '12VAC TO LAMPS' on/off relay (RS485 command PRMx).",
+          "de": "Das '12VAC ZU LAMPEN' Ein/Aus-Relais (RS485-Befehl PRMx)."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "values": [
+              { "id": "1", "label": { "en": "On", "de": "Ein" } },
+              { "id": "0", "label": { "en": "Off", "de": "Aus" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "send_command",
+        "title": { "en": "Send raw RS485 command", "de": "RS485-Rohbefehl senden" },
+        "titleFormatted": {
+          "en": "Send raw RS485 command [[command]]",
+          "de": "RS485-Rohbefehl [[command]] senden"
+        },
+        "hint": {
+          "en": "Send any command from the PLP-REM RS485 command set (see manual page 16), e.g. PL1, PS06, PD075.",
+          "de": "Sendet einen beliebigen Befehl aus dem PLP-REM RS485-Befehlssatz (siehe Handbuch Seite 16), z. B. PL1, PS06, PD075."
+        },
+        "args": [
+          { "name": "device", "type": "device", "filter": "driver_id=duralink" },
+          {
+            "name": "command",
+            "type": "text",
+            "placeholder": { "en": "e.g. PS06", "de": "z. B. PS06" }
+          }
+        ]
+      }
+    ]
+  }
+}
