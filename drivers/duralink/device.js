@@ -229,8 +229,15 @@ class DuraLinkDevice extends Homey.Device {
     this._socket = socket;
     this._socketKey = key;
 
-    socket.setKeepAlive(true, 15000);
+    socket.setKeepAlive(true, 5000);
     socket.setNoDelay(true);
+    // Close connections that were idle for a while: WLAN gateways drop
+    // long-lived connections silently, and a write into such a half-dead
+    // socket does not error - the command just vanishes. A fresh connect
+    // after idle periods is cheap and reliable; only bursts reuse the
+    // connection (which is what the gateway needs to stay stable).
+    socket.setTimeout(30000);
+    socket.on('timeout', () => socket.destroy());
     // Ignore whatever the gateway echoes back; the PLP-REM has no replies.
     socket.on('data', () => {});
     socket.on('error', (error) => {
