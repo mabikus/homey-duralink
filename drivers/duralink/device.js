@@ -153,7 +153,10 @@ class DuraLinkDevice extends Homey.Device {
         socket.once('connect', () => {
           socket.write(payload, 'ascii', (error) => {
             if (error) return finish(error);
-            socket.end();
+            // Give the gateway time to flush the payload to the serial line
+            // before closing; closing immediately can truncate longer
+            // commands (e.g. PCrrrgggbbb) at 9600 baud.
+            setTimeout(() => socket.end(), 300);
           });
         });
         socket.once('close', (hadError) => {
