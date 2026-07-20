@@ -17,6 +17,15 @@ class DuraLinkDevice extends Homey.Device {
   async onInit() {
     this.log('DuraLink device initialized');
 
+    // Devices paired before v1.0.2 lack these capabilities; external
+    // integrations (e.g. Unfolded Circle) write light_mode/temperature
+    // alongside colors and fail if they are missing.
+    for (const capability of ['light_temperature', 'light_mode']) {
+      if (!this.hasCapability(capability)) {
+        await this.addCapability(capability).catch(this.error);
+      }
+    }
+
     // Commands are sent strictly one at a time; most RS-485 gateways only
     // accept a single TCP connection.
     this._queue = Promise.resolve();
@@ -74,6 +83,29 @@ class DuraLinkDevice extends Homey.Device {
       },
       400,
     );
+
+    // 0 = coolest (6500 K), 1 = warmest (2000 K); the controller supports
+    // 500 K steps via the PT command.
+    this.registerCapabilityListener('light_temperature', async (value) => {
+      await this.setColorTemperature(this._temperatureToKelvin(value));
+    });
+
+    this.registerCapabilityListener('light_mode', async (mode) => {
+      if (mode === 'temperature') {
+        const stored = this.getCapabilityValue('light_temperature');
+        await this.setColorTemperature(
+          this._temperatureToKelvin(typeof stored === 'number' ? stored : 0.5),
+        );
+        return;
+      }
+      const [r, g, b] = this._hsvToRgb(this._hue, this._saturation, 1);
+      await this.setRgb(r, g, b);
+    });
+  }
+
+  _temperatureToKelvin(value) {
+    const kelvin = 6500 - value * (6500 - 2000);
+    return Math.min(6500, Math.max(2000, Math.round(kelvin / 500) * 500));
   }
 
   async onSettings({ changedKeys }) {

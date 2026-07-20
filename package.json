@@ -1,6 +1,6 @@
 {
   "name": "com.cyteq.duralink",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Homey app for Spectravision PLP-REM / DuraLink PLP-REM-350 pool lights via RS-485 TCP gateway",
   "main": "app.js",
