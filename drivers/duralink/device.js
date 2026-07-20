@@ -72,8 +72,23 @@ class DuraLinkDevice extends Homey.Device {
         const [r, g, b] = this._hsvToRgb(this._hue, this._saturation, 1);
         await this.setRgb(r, g, b);
       },
-      150,
+      400,
     );
+  }
+
+  async onSettings({ changedKeys }) {
+    // Reconnect with the new host/port on the next command.
+    if (changedKeys.some((key) => ['host', 'port'].includes(key))) {
+      this._destroySocket();
+    }
+  }
+
+  onDeleted() {
+    this._destroySocket();
+  }
+
+  onUninit() {
+    this._destroySocket();
   }
 
   /** PSxx - jump to color program 01-14 */
@@ -166,41 +181,91 @@ class DuraLinkDevice extends Homey.Device {
     const payload = `${command}${terminators[settings.line_ending] ?? ''}`;
 
     try {
-      await new Promise((resolve, reject) => {
-        const socket = net.createConnection({ host, port });
-        let settled = false;
-
-        const finish = (error) => {
-          if (settled) return;
-          settled = true;
-          socket.destroy();
-          if (error) reject(error); else resolve();
-        };
-
-        socket.setTimeout(timeoutMs);
-        socket.once('connect', () => {
-          socket.write(payload, 'ascii', (error) => {
-            if (error) return finish(error);
-            // Give the gateway time to flush the payload to the serial line
-            // before closing; closing immediately can truncate longer
-            // commands (e.g. PCrrrgggbbb) at 9600 baud.
-            setTimeout(() => socket.end(), 300);
-          });
-        });
-        socket.once('close', (hadError) => {
-          if (!hadError) finish();
-        });
-        socket.once('timeout', () => finish(new Error(`TCP timeout after ${timeoutMs} ms`)));
-        socket.once('error', finish);
-      });
+      try {
+        await this._write(host, port, timeoutMs, payload);
+      } catch (firstError) {
+        // The persistent connection may have gone stale (gateway restart,
+        // idle drop). Reconnect once and retry before giving up.
+        this._destroySocket();
+        await this._write(host, port, timeoutMs, payload);
+      }
     } catch (error) {
+      this._destroySocket();
       this.error(`Failed to send "${command}" to ${host}:${port}: ${error.message}`);
-      await this.setUnavailable(error.message).catch(() => {});
       throw error;
     }
 
+    // Pause before the next command: the controller separates commands by
+    // timing gaps (there is no terminator), and the serial line needs time
+    // to drain at 9600 baud.
+    await new Promise((resolve) => setTimeout(resolve, 250));
+
     this.log(`Sent command: ${command}`);
     await this.setAvailable().catch(() => {});
+  }
+
+  async _write(host, port, timeoutMs, payload) {
+    const socket = await this._getSocket(host, port, timeoutMs);
+    await new Promise((resolve, reject) => {
+      socket.write(payload, 'ascii', (error) => {
+        if (error) reject(error); else resolve();
+      });
+    });
+  }
+
+  /**
+   * Returns an open, reused TCP connection to the gateway. Most RS-485
+   * gateways behave much better with one long-lived client than with a
+   * connect/close cycle per command.
+   */
+  async _getSocket(host, port, timeoutMs) {
+    const key = `${host}:${port}`;
+    if (this._socket && !this._socket.destroyed && this._socketKey === key) {
+      return this._socket;
+    }
+    this._destroySocket();
+
+    const socket = new net.Socket();
+    this._socket = socket;
+    this._socketKey = key;
+
+    socket.setKeepAlive(true, 15000);
+    socket.setNoDelay(true);
+    // Ignore whatever the gateway echoes back; the PLP-REM has no replies.
+    socket.on('data', () => {});
+    socket.on('error', (error) => {
+      this.error(`Gateway connection error: ${error.message}`);
+      if (this._socket === socket) this._socket = null;
+      socket.destroy();
+    });
+    socket.on('close', () => {
+      if (this._socket === socket) this._socket = null;
+    });
+
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        socket.destroy();
+        reject(new Error(`Connection timeout after ${timeoutMs} ms`));
+      }, timeoutMs);
+      socket.once('error', (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+      socket.connect(port, host, () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+
+    return socket;
+  }
+
+  _destroySocket() {
+    if (this._socket) {
+      this._socket.destroy();
+      this._socket = null;
+    }
+    this._socketKey = null;
   }
 
   _pad(value, length) {
