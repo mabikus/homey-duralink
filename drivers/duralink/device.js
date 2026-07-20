@@ -24,14 +24,42 @@ class DuraLinkDevice extends Homey.Device {
     this._hue = this.getCapabilityValue('light_hue') ?? 0;
     this._saturation = this.getCapabilityValue('light_saturation') ?? 1;
 
+    // Last dim level above zero, used to restore brightness when switching
+    // on after the slider was dragged to 0 (the controller keeps PD000 and
+    // would otherwise stay dark despite PL1).
+    const storedDim = this.getCapabilityValue('dim');
+    this._lastDim = (typeof storedDim === 'number' && storedDim > 0.01) ? storedDim : 1;
+
     this.registerCapabilityListener('onoff', async (value) => {
-      await this.sendCommand(value ? 'PL1' : 'PL0');
+      if (!value) {
+        await this.sendCommand('PL0');
+        return;
+      }
+      await this.sendCommand('PL1');
+      const dim = this.getCapabilityValue('dim');
+      if (typeof dim !== 'number' || dim <= 0.01) {
+        await this.sendCommand(`PD${this._pad(Math.round(this._lastDim * 100), 3)}`);
+        await this.setCapabilityValue('dim', this._lastDim).catch(() => {});
+      }
     });
 
     // PD sets the output level of all LEDs in percent (000-100) and acts on
     // top of the selected color/program, so it maps 1:1 to Homey's dim.
+    // Dim 0 switches the lamps off instead of sending PD000, which the
+    // controller would keep as output level across PL1.
     this.registerCapabilityListener('dim', async (value) => {
-      await this.sendCommand(`PD${this._pad(Math.round(value * 100), 3)}`);
+      const pct = Math.round(value * 100);
+      if (pct <= 0) {
+        await this.sendCommand('PL0');
+        await this.setCapabilityValue('onoff', false).catch(() => {});
+        return;
+      }
+      this._lastDim = value;
+      if (this.getCapabilityValue('onoff') === false) {
+        await this.sendCommand('PL1');
+        await this.setCapabilityValue('onoff', true).catch(() => {});
+      }
+      await this.sendCommand(`PD${this._pad(pct, 3)}`);
     });
 
     this.registerMultipleCapabilityListener(
